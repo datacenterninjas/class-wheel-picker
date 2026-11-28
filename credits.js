@@ -47,12 +47,12 @@ const CR = (() => {
     return o;
   }
 
-  function award(name, points, source){
+  function award(name, points, source, note = ''){
     const id = S.current, cur = get(name, id);
     if (cfg.cap > 0 && points > 0 && cur.today + points > cfg.cap){
       toast(`${name} already has ${cur.today} today. Daily cap is ${cfg.cap}.`); return false;
     }
-    const ev = { id: uid(), t: new Date().toISOString(), batch: labelOf(id), name, points, source, date: today(), note: '' };
+    const ev = { id: uid(), t: new Date().toISOString(), batch: labelOf(id), name, points, source, date: today(), note: String(note).slice(0, 200) };
     pending.push(ev); lastAward = ev; persist();
     toast(points ? `${plus(points)} → ${name}` : `Noted: ${name} (0)`);
     refresh(); scheduleSync(300);
@@ -218,7 +218,7 @@ const CR = (() => {
   function onAwardClick(e){
     const b = e.target.closest('[data-pts]'); if (!b || b.disabled) return;
     const w = b.closest('.award');
-    if (!award(w.dataset.name, +b.dataset.pts, w.dataset.src)) return;
+    if (!award(w.dataset.name, +b.dataset.pts, w.dataset.src, w.dataset.note || '')) return;
     if (w.dataset.solo) return closeModal();
     w.classList.add('done'); w.querySelectorAll('button').forEach(x => { x.disabled = true; }); b.classList.add('on');
   }
@@ -244,6 +244,7 @@ const CR = (() => {
       if (!res) return toast('Could not connect: ' + errMsg);
       const counts = DATA.batches.map(b => `${b.title}: ${Object.entries(res.roster || {}).find(([l]) => idFor(l) === b.id)?.[1].length || 0}`).join(' · ');
       toast(`Connected ✓  ${counts}`); $('crSetup').open = false; sync();
+      if (typeof QZ !== 'undefined') QZ.pull();
     };
     $('crDisconnectBtn').onclick = () => {
       if (!confirm('Disconnect this device from the Sheet? Credits not yet synced stay saved here.')) return;
