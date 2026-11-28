@@ -10,6 +10,7 @@
 <script src="credits.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="hands.js"></script>
+<script src="questions.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <style>
 :root{--bg:#f4f5fb;--card:#fff;--ink:#1d2033;--muted:#6b7090;--line:#e3e5f0;--accent:#4f46e5;--accent2:#eef0ff}
@@ -130,6 +131,33 @@ body.present.hands-on .stage{width:min(80vh,calc(92vw - 300px))}
 .hu-list small{color:var(--muted)}
 .hu-list .btn{padding:2px 7px}
 #huNextBtn{flex:1}
+/* MCQ */
+.quiz{margin:18px auto 0;max-width:760px;text-align:left;border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:#fafbff}
+.quiz-top{display:flex;justify-content:space-between;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+.quiz-q{font-size:clamp(18px,2.4vw,26px);font-weight:700;margin:8px 0 14px;line-height:1.3}
+.quiz-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:640px){.quiz-opts{grid-template-columns:1fr}}
+.qopt{display:flex;gap:10px;align-items:flex-start;text-align:left;font:inherit;font-size:clamp(15px,1.8vw,19px);padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;color:var(--ink)}
+.qopt:hover:not(:disabled){border-color:var(--accent)}
+.qopt b{flex:none;width:28px;height:28px;border-radius:8px;background:var(--accent2);color:var(--accent);display:inline-flex;align-items:center;justify-content:center}
+.qopt:disabled{cursor:default}
+.qopt.correct{border-color:#16a34a;background:#dcfce7}.qopt.correct b{background:#16a34a;color:#fff}
+.qopt.chosen-wrong{border-color:#dc2626;background:#fee2e2}.qopt.chosen-wrong b{background:#dc2626;color:#fff}
+.qopt.dim{opacity:.45}
+.quiz-exp{margin-top:12px;padding:10px 12px;border-radius:10px;background:#fff;border:1px solid var(--line);font-size:15px}
+.quiz.right .quiz-exp{border-color:#86efac}.quiz.wrong .quiz-exp{border-color:#fca5a5}
+.quiz-why{margin-top:6px;color:var(--muted)}
+.quiz-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.quiz-foot .hint{margin:0 0 0 auto}
+.award .pts.suggest{outline:4px solid #facc15;outline-offset:2px;transform:scale(1.06)}
+.qz-table{margin:0 auto;border-collapse:collapse;font-size:14px}
+.qz-table td,.qz-table th{padding:6px 12px;border-bottom:1px solid var(--line);text-align:left}
+.qz-sample{margin:14px auto 0;max-width:640px;text-align:left;font-size:14px;background:#fafbff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.qz-sample .ok{color:#15803d;font-weight:700}
+.qz-errs{max-width:640px;margin:12px auto 0;text-align:left;font-size:13px;color:#b91c1c}
+.qz-errs p{margin:3px 0}
+.qz-errs summary{text-transform:none;letter-spacing:0;font-size:13px;color:#b91c1c;cursor:pointer}
+#quizCard select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px;margin-top:3px}
 </style>
 </head>
 <body>
@@ -228,12 +256,26 @@ body.present.hands-on .stage{width:min(80vh,calc(92vw - 300px))}
         <button class="btn" id="undoBtn" disabled>↶ Undo last pick</button>
         <button class="btn" id="resetBtn" title="Shortcut: R">↺ Reset round</button>
       </div>
-      <p class="hint"><kbd>Space</kbd> spin · <kbd>1</kbd>/<kbd>2</kbd> batch · <kbd>F</kbd> full screen · <kbd>Esc</kbd> close · after a pick: <kbd>2</kbd>/<kbd>1</kbd>/<kbd>0</kbd>/<kbd>-</kbd> credit · <kbd>H</kbd> hands-up QR · <kbd>N</kbd> next hand</p>
+      <p class="hint"><kbd>Space</kbd> spin · <kbd>1</kbd>/<kbd>2</kbd> batch · <kbd>F</kbd> full screen · <kbd>Esc</kbd> close · after a pick: <kbd>2</kbd>/<kbd>1</kbd>/<kbd>0</kbd>/<kbd>-</kbd> credit · question: <kbd>A</kbd>–<kbd>D</kbd> answer, <kbd>Enter</kbd> credit · <kbd>H</kbd> hands-up QR · <kbd>N</kbd> next hand</p>
     </div>
     <div class="card" id="handsCard">
       <h2>Hands up (QR)</h2>
       <p class="hint" style="margin:0 0 8px">Students scan a QR next to the wheel and join a queue. Needs the Google Sheet connection.</p>
       <div class="row"><button class="btn primary small" id="huStartBtn">✋ Start hands-up</button><button class="btn small" id="huEndBtn" hidden>End</button></div>
+    </div>
+    <div class="card" id="quizCard">
+      <h2>Questions (MCQ)</h2>
+      <label class="opt"><input type="checkbox" id="qzOn"> <span>Ask a question after each pick<br><small class="hint">Single picks from the wheel or hands-up queue</small></span></label>
+      <label class="field">Topic<select id="qzTopic"></select></label>
+      <p class="hint" id="qzInfo"></p>
+      <div class="row">
+        <button class="btn small primary" id="qzUploadBtn">⬆ Bulk upload</button>
+        <button class="btn small" id="qzTemplateBtn">⬇ Template</button>
+        <button class="btn small" id="qzManageBtn">Topics</button>
+        <button class="btn small" id="qzResetBtn">Reset asked</button>
+      </div>
+      <input type="file" id="qzFile" accept=".csv,.xlsx,.xls" hidden>
+      <label class="opt"><input type="checkbox" id="qzNoRepeat"> <span>Don’t repeat a question until all are asked</span></label>
     </div>
     <div class="card" id="creditsCard">
       <h2>Credits — <span id="crBatch"></span></h2>
@@ -492,7 +534,7 @@ function showWinners(list, source = 'wheel', title){
   const solo = list.length === 1;
   showModal(title || (solo ? '🎉 And the pick is…' : `🎉 ${list.length} names picked`),
     `<div class="winners">` + list.map((n,i) => `<span class="winner ${solo ? 'solo' : ''}">${solo ? '' : `<b>${i+1}</b>`}${esc(n)}</span>`).join('') + `</div>` +
-    (solo ? CR.awardBlock(list[0], source, true) : `<div class="award-list">${list.map(n => CR.awardBlock(n, source, false)).join('')}</div>`),
+    (solo ? QZ.blockFor(list[0]) + CR.awardBlock(list[0], source, true) :`<div class="award-list">${list.map(n => CR.awardBlock(n, source, false)).join('')}</div>`),
     list.join('\n'));
 }
 const closeModal = () => $('overlay').classList.remove('show');
@@ -535,7 +577,7 @@ $('search').oninput = refresh;
 $('chips').onclick = e => { const chip = e.target.closest('.chip'), id = +chip?.dataset.id; if (!id || spinning) return; const n = B().names.find(n => n.id === id);
   if (CR.tapMode() === 'award') return CR.openManual(n.name);
   if (n.absent) n.absent = false; else if (n.picked) n.picked = false; else n.absent = true; save(); refresh(); };
-$('mBody').onclick = CR.onAwardClick;
+$('mBody').onclick = e => { if (!QZ.onClick(e)) CR.onAwardClick(e); };
 $('allPresentBtn').onclick = () => { B().names.forEach(n => n.absent = false); save(); refresh(); };
 $('applyBtn').onclick = () => { const { out, dupes } = cleanList($('names').value.split(/\r?\n/)); if (!out.length) return toast('List is empty');
   setRoster(out, `Saved ${out.length} names` + (dupes ? ` · ${dupes} duplicates removed` : '')); };
@@ -571,6 +613,7 @@ document.addEventListener('keydown', e => {
   if (e.target.matches('textarea,input') || e.metaKey || e.ctrlKey || e.altKey) return;
   const open = $('overlay').classList.contains('show');
   if (e.code === 'Escape'){ closeModal(); return; }
+  if (open && QZ.key(e)){ e.preventDefault(); return; }   // A–F answer, Enter = suggested credit
   const pk = e.key === '-' ? '-1' : e.key;
   if (open && /^(0|1|2|-1)$/.test(pk)){ $('mBody').querySelector(`.award[data-solo]:not(.done) [data-pts="${pk}"]`)?.click(); return; }
   if (e.code === 'Space' || e.code === 'Enter'){ e.preventDefault(); open ? closeModal() : go(); return; }
@@ -585,11 +628,12 @@ addEventListener('resize', resize);
 
 /* ---------- init ---------- */
 CR.loadLocal();   // credits settings + last roster from the Sheet (before load, so names exist)
+QZ.loadLocal();
 load();
 $('course').textContent = DATA.course ? '· ' + DATA.course : '';
 $('spinSec').value = S.settings.spinSec; $('spinSecLbl').textContent = S.settings.spinSec + ' s';
 $('names').value = B().names.map(n => n.name).join('\n');
-renderBatchSeg(); refresh(); renderHistory(); resize(); CR.init(); HU.init();
+renderBatchSeg(); refresh(); renderHistory(); resize(); CR.init(); HU.init(); QZ.init();
 $('live').textContent = `${batchTitle(S.current)} ready — ${onWheel().length} on the wheel`;
 </script>
 </body>

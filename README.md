@@ -18,6 +18,15 @@ A random name wheel for picking students in class, built for two batches of abou
   - Raised hands queue in order. Press **Pick next** (or `N`) to get the credit buttons for the first student. ✔ picks a particular student and ✕ removes one.
   - Students see their place in the queue, and their phone tells them when they're up.
   - Rules: one waiting hand per name and per phone. A new round or *End* clears the queue. Click the QR to show it full screen.
+- **MCQ questions:**
+  - **Bulk upload** a CSV or Excel file in the *Questions (MCQ)* card. *⬇ Template* gives a starter file with the columns `Topic, Question, A, B, C, D, Answer, Explanation`.
+  - Up to six options (A–F). The Answer can be a letter, a number (1–6) or the option's text. If there's no Topic column, the file name becomes the topic.
+  - Before importing you see a preview, with any bad rows listed. Uploading a topic again replaces it, and other topics stay.
+  - Turn on *Ask a question after each pick* and choose a topic. After every single pick (wheel or hands-up), a question pops up.
+  - Press the option the student said (keys `A`–`F`). The right answer turns green, a wrong choice red, and the explanation shows. **+2** (right) or **0** (wrong) is pre-selected: press `Enter` to give it, or any other credit button to override.
+  - *Show answer* reveals it without a guess, and *Another question* swaps the question.
+  - Questions aren't repeated until the whole topic has been asked (*Reset asked* starts over).
+  - The credit's Log row gets a note such as `Q[DAX] … | said A | ans B`.
 - **Works offline:** credits are saved on the device first and sync to the Sheet when the connection comes back. Resending never double-counts.
 - **Undo last credit:** adds a minus row to the Sheet. The Log is never edited.
 - **Optional rules** (in *Google Sheet connection*):
@@ -31,6 +40,7 @@ A random name wheel for picking students in class, built for two batches of abou
 | What | Where |
 |---|---|
 | Student names | Google Sheet → **Roster** tab (`Batch`, `Name`, optional `Roll`). They are not in this repo. Add roll numbers in column C if students should be able to type them on the hands-up page. |
+| MCQ question bank | Google Sheet → **Questions** tab (`Topic, Question, A–F, Answer, Explanation`), with a copy in each browser. You can edit the tab by hand, then reload the wheel. |
 | Hands-up queue | Google Sheet → **Hands** tab: time, round code, batch, name, phone id, status (waiting / picked / removed / lowered / closed) |
 | Every credit | Google Sheet → **Log** tab, one row each: time, batch, name, points, source (wheel / manual / undo), class date |
 | Totals | Google Sheet → **Totals** tab (a live QUERY over the Log) |
@@ -63,4 +73,4 @@ The batch ids and titles are in `students.js`. A title must match column A of th
 Open `index.html` in a browser, or run `python3 -m http.server` in this folder.
 
 ## Keyboard
-`Space` spin / close popup (skip credit) · `2` `1` `0` `-` credit after a single pick · `H` start hands-up / show QR big · `N` pick next hand · `1` `2` switch batch · `F` full screen · `R` reset round · `Esc` close popup
+`Space` spin / close popup (skip credit) · `2` `1` `0` `-` credit after a single pick · `A`–`F` student's answer, `Enter` give the highlighted credit · `H` start hands-up / show QR big · `N` pick next hand · `1` `2` switch batch · `F` full screen · `R` reset round · `Esc` close popup

@@ -20,12 +20,14 @@
  *  Log     one row per credit, never edited (undo adds a minus row)
  *  Totals  live QUERY over Log: credits per student
  *  Hands   hands-up queue: one row each time a student raises a hand from the QR page
+ *  Questions  MCQ bank: Topic | Question | A–F | Answer (letter) | Explanation
  */
 
 const TZ = 'Asia/Kolkata';
 const ROSTER = 'Roster', LOG = 'Log', TOTALS = 'Totals', HANDS = 'Hands';
 const LOG_HEADERS = ['Timestamp', 'Event ID', 'Batch', 'Name', 'Points', 'Source', 'Class date', 'Note'];
 const HANDS_HEADERS = ['Time', 'Round', 'Batch', 'Name', 'Device', 'Status', 'Typed'];
+const QUESTIONS = 'Questions', Q_HEADERS = ['Topic', 'Question', 'A', 'B', 'C', 'D', 'E', 'F', 'Answer', 'Explanation'];
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no 0/O, 1/I/L
 const MAX_POINTS = 10;      // largest single award (or undo) the Sheet accepts
 const MAX_EVENTS = 500;     // per request
@@ -44,6 +46,10 @@ function setup() {
 
   const hands = ss.getSheetByName(HANDS) || ss.insertSheet(HANDS);
   if (hands.getLastRow() === 0) { hands.appendRow(HANDS_HEADERS); hands.setFrozenRows(1); }
+
+  const qs = ss.getSheetByName(QUESTIONS) || ss.insertSheet(QUESTIONS);
+  if (qs.getLastRow() === 0) { qs.appendRow(Q_HEADERS); qs.setFrozenRows(1); }
+  qs.getRange('A:J').setNumberFormat('@');   // keep answers like "1.5" or "-2" as text
 
   const log = ss.getSheetByName(LOG) || ss.insertSheet(LOG);
   if (log.getLastRow() === 0) { log.appendRow(LOG_HEADERS); log.setFrozenRows(1); }
@@ -86,6 +92,7 @@ function doGet(e) {
     auth_(p.key);
     if (action === 'state') return state_(String(p.date || ''));
     if (action === 'queue') return queue_();
+    if (action === 'questions') return questions_();
     throw new Error('Unknown action');
   });
 }
@@ -101,6 +108,7 @@ function doPost(e) {
     if (body.action === 'openRound') return openRound_(body.batch);
     if (body.action === 'closeRound') return closeRound_();
     if (body.action === 'handDone') return handDone_(body.id, body.status);
+    if (body.action === 'setQuestions') return setQuestions_(body.topic, body.questions);
     throw new Error('Unknown action');
   });
 }
@@ -326,6 +334,49 @@ function handRows_(sh, code) {
   })).filter(h => !code || h.round === code);
 }
 
+/* ---------- MCQ questions ---------- */
+// The wheel uploads a topic at a time; that topic's rows are replaced, others kept.
+// You can also edit the Questions tab by hand (Answer = letter A–F).
+
+const LETTERS = 'ABCDEF';
+
+function questions_() {
+  const out = [];
+  rows_(sheet_(QUESTIONS), 10).forEach(r => {
+    const q = String(r[1]).replace(/^'/, '').trim(); if (!q) return;
+    const opts = r.slice(2, 8).map(x => String(x).replace(/^'/, '').trim());
+    while (opts.length && !opts[opts.length - 1]) opts.pop();
+    let ans = LETTERS.indexOf(String(r[8]).trim().toUpperCase().charAt(0));
+    if (opts.length < 2 || ans < 0 || ans >= opts.length) return;
+    out.push({ topic: String(r[0]).replace(/^'/, '').trim() || 'General', q: q, opts: opts, ans: ans, exp: String(r[9]).replace(/^'/, '').trim() });
+  });
+  return { questions: out };
+}
+
+function setQuestions_(topic, list) {
+  const label = String(topic || '').trim();
+  if (!label) throw new Error('topic is required');
+  if (!Array.isArray(list)) throw new Error('questions must be a list');
+  const add = [];
+  list.slice(0, 2000).forEach(x => {
+    const q = String(x && x.q || '').trim(), opts = (x && Array.isArray(x.opts) ? x.opts : []).slice(0, 6).map(o => String(o).trim());
+    const ans = Number(x && x.ans);
+    if (!q || opts.length < 2 || !(ans >= 0 && ans < opts.length)) return;
+    while (opts.length < 6) opts.push('');
+    add.push([safe_(label), safe_(q)].concat(opts.map(safe_), [LETTERS.charAt(ans), safe_(String(x.exp || '').slice(0, 1000))]));
+  });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh = sheet_(QUESTIONS);
+    const keep = rows_(sh, 10).filter(r => String(r[0]).replace(/^'/, '').trim().toLowerCase() !== label.toLowerCase());
+    const all = keep.concat(add);
+    if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 10).clearContent();
+    if (all.length) sh.getRange(2, 1, all.length, 10).setValues(all);
+    return { count: add.length };
+  } finally { lock.releaseLock(); }
+}
+
 /* ---------- helpers ---------- */
 
 /** { batch: { name: { total, today, n } } }  n = times marked (undo subtracts one) */
@@ -354,6 +405,7 @@ function sheet_(name) {
   const book = book_();
   let sh = book.getSheetByName(name);
   if (!sh && name === HANDS) { sh = book.insertSheet(HANDS); sh.appendRow(HANDS_HEADERS); sh.setFrozenRows(1); }
+  if (!sh && name === QUESTIONS) { sh = book.insertSheet(QUESTIONS); sh.appendRow(Q_HEADERS); sh.setFrozenRows(1); sh.getRange('A:J').setNumberFormat('@'); }
   if (!sh) throw new Error('Sheet tab "' + name + '" is missing. Run setup again.');
   return sh;
 }
